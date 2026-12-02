@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#21113f">
+<title>MASTERMIND LUDO</title>
+<style>
+:root{--bg:#120b24;--panel:#241640;--gold:#f4cf72;--muted:#c8b9df}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at top,#39215e,#120b24 65%);color:#fff;font-family:system-ui,-apple-system,sans-serif;min-height:100vh}
+main{max-width:560px;margin:auto;padding:16px 14px 28px}.brand{text-align:center;padding:12px 0 16px}.crown{font-size:30px}.brand h1{font-size:25px;letter-spacing:2px;margin:2px;color:var(--gold)}.brand p{margin:2px;color:var(--muted);font-size:12px;letter-spacing:3px}
+.panel{background:rgba(39,24,65,.94);border:1px solid #624b80;border-radius:18px;padding:13px;margin:10px 0;box-shadow:0 10px 28px #09051166}
+.row{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}.players{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.player{padding:9px;border-radius:12px;background:#ffffff0d;border:1px solid #ffffff20;font-size:13px}.player b{display:block}.player.active{outline:2px solid var(--gold);background:#f4cf7218}
+#board{width:100%;height:auto;display:block;border-radius:12px;touch-action:manipulation}
+button,select{border:0;border-radius:12px;padding:12px 14px;font-weight:800;font-size:14px}
+button{background:linear-gradient(135deg,#f6dc91,#d49a32);color:#29163d;cursor:pointer}button:disabled{opacity:.4;cursor:not-allowed}.secondary{background:#3a2855;color:white;border:1px solid #755b93}.dice{font-size:22px;min-width:78px}
+.status{color:#f8e8b5;font-size:14px;min-height:22px}.small{font-size:11px;color:var(--muted);line-height:1.5}.pill{border:1px solid #765b93;border-radius:99px;padding:6px 10px;font-size:11px;color:#eadfff}
+select{background:#3a2855;color:white;border:1px solid #765b93}
+footer{text-align:center;color:#aa99c4;font-size:11px;padding:12px}
+</style></head>
+<body><main>
+<header class="brand"><div class="crown">👑</div><h1>MASTERMIND LUDO</h1><p>PLAY • ENJOY • WIN</p></header>
+<section class="panel">
+ <div class="row"><div><div class="small">GAME MODE</div><b>Local Friends Game</b></div><span class="pill">FREE PLAY</span></div>
+ <div class="row" style="margin-top:12px"><label for="count">खिलाड़ी</label><select id="count"><option value="2">2 खिलाड़ी</option><option value="3">3 खिलाड़ी</option><option value="4" selected>4 खिलाड़ी</option></select><button class="secondary" id="restart">नया गेम ↻</button></div>
+</section>
+<section class="panel"><div class="row"><div><div class="small">अभी किसकी बारी?</div><b id="turn">🔴 लाल खिलाड़ी</b></div><button class="dice" id="roll">🎲 पासा</button></div><div class="status" id="status" aria-live="polite">पासा फेंकें। 6 आने पर गोटी बाहर निकलेगी।</div></section>
+<section class="panel" style="padding:8px"><canvas id="board" width="600" height="600" aria-label="लूडो बोर्ड"></canvas><div class="small" style="text-align:center;padding:6px">चलने वाली गोटी पर टैप करें।</div></section>
+<section class="panel"><div class="small" style="margin-bottom:8px">खिलाड़ियों की प्रगति</div><div class="players" id="scores"></div></section>
+<section class="panel"><b>कैसे खेलें?</b><p class="small">1. पासा फेंकें। 2. 6 आने पर गोटी घर से बाहर निकालें। 3. अपनी गोटी पर टैप करके चाल चलें। 4. विरोधी की गोटी काटें और चारों गोटियों को फिनिश तक पहुँचाएँ।</p><p class="small">यह पहला डेमो है: एक ही फोन पर बारी-बारी खेलने के लिए। ऑनलाइन रूम, सर्वर और Play Store APK अगले विकास चरण हैं।</p></section>
+<footer>MASTERMIND LUDO • Prototype v1.0</footer>
+</main>
+<script>
+(()=>{
+const C=document.querySelector('#board'),ctx=C.getContext('2d'),$=id=>document.getElementById(id);
+const colors=['#e84655','#24ae72','#f1c94b','#438be8'],names=['लाल','हरा','पीला','नीला'],emoji=['🔴','🟢','🟡','🔵'];
+const starts=[0,13,26,39],safe=[0,8,13,21,26,34,39,47],path=[];
+for(let i=0;i<52;i++){let a=-Math.PI/2+i*2*Math.PI/52;path.push([300+218*Math.cos(a),300+218*Math.sin(a)])}
+let n=4,players=[],turn=0,dice=0,rolled=false,ended=false;
+function reset(){n=+$('count').value;players=Array.from({length:n},()=>({t:[-1,-1,-1,-1],done:0}));turn=0;dice=0;rolled=false;ended=false;msg('पासा फेंकें। 6 आने पर गोटी बाहर निकलेगी।');draw()}
+function msg(s){$('status').textContent=s}
+function home(i,k){let a=-Math.PI/2+starts[i]*2*Math.PI/52;let x=300+285*Math.cos(a),y=300+285*Math.sin(a);return [x+((k%2)-.5)*45,y+(Math.floor(k/2)-.5)*45]}
+function pos(i,k){let v=players[i].t[k];if(v<0)return home(i,k);if(v>=52){let a=-Math.PI/2+starts[i]*2*Math.PI/52;let t=(v-51)/6;return [(300+218*Math.cos(a))*(1-t)+300*t,(300+218*Math.sin(a))*(1-t)+300*t]}return path[(starts[i]+v)%52]}
+function circle(x,y,r,fill,stroke='#fff',w=3){ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fillStyle=fill;ctx.fill();ctx.lineWidth=w;ctx.strokeStyle=stroke;ctx.stroke()}
+function draw(){
+ ctx.clearRect(0,0,600,600);ctx.fillStyle='#f5eddf';ctx.fillRect(0,0,600,600);
+ const hs=[[18,18],[414,18],[414,414],[18,414]];
+ hs.forEach((h,i)=>{ctx.fillStyle=colors[i];ctx.globalAlpha=.22;ctx.fillRect(h[0],h[1],168,168);ctx.globalAlpha=1;ctx.strokeStyle=colors[i];ctx.lineWidth=5;ctx.strokeRect(h[0],h[1],168,168);ctx.fillStyle=colors[i];ctx.font='bold 18px sans-serif';ctx.textAlign='center';ctx.fillText(names[i],h[0]+84,h[1]+25);for(let k=0;k<4;k++)circle(h[0]+56+(k%2)*56,h[1]+70+Math.floor(k/2)*55,20,'#fff',colors[i],4)});
+ path.forEach((p,j)=>circle(p[0],p[1],10,safe.includes(j)?'#fff':'#d7d0c6',safe.includes(j)?'#c2912d':'#aaa',safe.includes(j)?4:2));
+ for(let i=0;i<n;i++)for(let k=0;k<6;k++){let a=-Math.PI/2+starts[i]*2*Math.PI/52,t=(k+1)/7;circle(300+(218*Math.cos(a))*(1-t),300+(218*Math.sin(a))*(1-t),7,colors[i],'#fff',1)}
+ circle(300,300,42,'#fff','#b38a43',4);ctx.fillStyle='#553a18';ctx.font='bold 15px sans-serif';ctx.textAlign='center';ctx.fillText('FINISH',300,306);
+ players.forEach((p,i)=>p.t.forEach((v,k)=>{let [x,y]=pos(i,k);circle(x,y,16,colors[i],'#fff',4);ctx.fillStyle=i===2?'#49370a':'#fff';ctx.font='bold 13px sans-serif';ctx.fillText(k+1,x,y+5)}));
+ $('turn').textContent=emoji[turn]+' '+names[turn]+' खिलाड़ी';$('roll').disabled=rolled||ended;$('roll').textContent=dice?'🎲 '+dice:'🎲 पासा';
+ $('scores').innerHTML=players.map((p,i)=>`<div class="player ${i===turn?'active':''}"><b>${emoji[i]} ${names[i]} खिलाड़ी</b>${p.done}/4 गोटी फिनिश</div>`).join('');
+}
+function options(){return players[turn].t.map((v,k)=>({v,k})).filter(o=>o.v===-1?dice===6:o.v<57&&o.v+dice<=57)}
+function advance(){if(players[turn].done===4){ended=true;msg('🏆 '+names[turn]+' खिलाड़ी जीत गए!');draw();return}if(dice===6){rolled=false;dice=0;msg('6 आया! आपकी एक और बारी।')}else{turn=(turn+1)%n;rolled=false;dice=0;msg(names[turn]+' खिलाड़ी की बारी।')}draw()}
+$('roll').onclick=()=>{if(rolled||ended)return;dice=1+Math.floor(Math.random()*6);rolled=true;let o=options();if(!o.length){msg(dice+' आया। कोई चाल नहीं—बारी आगे बढ़ेगी।');draw();setTimeout(()=>{if(rolled&&!ended)advance()},850)}else{msg(dice+' आया! अपनी चलने वाली गोटी पर टैप करें।');draw()}};
+C.onclick=e=>{if(!rolled||ended)return;let r=C.getBoundingClientRect(),x=(e.clientX-r.left)*600/r.width,y=(e.clientY-r.top)*600/r.height;let o=options().map(a=>({...a,p:pos(turn,a.k)})).sort((a,b)=>Math.hypot(x-a.p[0],y-a.p[1])-Math.hypot(x-b.p[0],y-b.p[1]));let hit=o.find(a=>Math.hypot(x-a.p[0],y-a.p[1])<31);if(!hit){msg('अपनी चलने वाली गोटी पर टैप करें।');return}let target=hit.v<0?0:hit.v+dice;players[turn].t[hit.k]=target;if(target===57)players[turn].done++;if(target<52){let g=(starts[turn]+target)%52;if(!safe.includes(g)){players.forEach((p,i)=>{if(i!==turn)p.t=p.t.map(v=>v>=0&&v<52&&(starts[i]+v)%52===g?-1:v)})}}let six=dice===6;rolled=false;if(players[turn].done===4){ended=true;dice=0;msg('🏆 '+names[turn]+' खिलाड़ी विजेता हैं!')}else if(!six){turn=(turn+1)%n;dice=0;msg('शानदार चाल! अब '+names[turn]+' की बारी।')}else{dice=0;msg('शानदार! 6 आया, फिर से आपकी बारी।')}draw()};
+$('restart').onclick=reset;$('count').onchange=reset;reset();
+})();
+</script></body></html>
